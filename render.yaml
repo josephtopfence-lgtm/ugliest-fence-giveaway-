@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: ugliest-fence-giveaway
+    runtime: node
+    region: virginia
+    plan: starter
+    buildCommand: npm ci --omit=dev
+    startCommand: node --disable-warning=ExperimentalWarning server.js
+    healthCheckPath: /healthz
+    disk:
+      name: giveaway-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATA_DIR
+        value: /var/data
+      - key: TRUST_PROXY
+        value: "1"
+      - key: ADMIN_PASSWORD
+        generateValue: true

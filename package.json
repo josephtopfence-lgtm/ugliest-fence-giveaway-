@@ -1,0 +1,22 @@
+{
+  "name": "ugliest-fence-giveaway",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Jacksonville's Ugliest Fence Giveaway — Top Fence LLC",
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning server.js",
+    "test": "node --disable-warning=ExperimentalWarning --test --test-concurrency=1 tests/*.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "multer": "^2.0.2",
+    "sharp": "^0.34.5"
+  },
+  "devDependencies": {
+    "puppeteer-core": "^24.36.1"
+  }
+}
