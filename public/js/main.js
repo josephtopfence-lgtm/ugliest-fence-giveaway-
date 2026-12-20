@@ -21,19 +21,94 @@
 
   const photo = document.querySelector('#photo');
   const preview = document.querySelector('#photo-preview');
+  const photoCountHint = document.querySelector('#photo-count-hint');
+  const selectedPhotos = [];
+  const previewUrls = [];
+  const maxPhotos = 4;
+  const maxBytes = 8 * 1024 * 1024;
+
+  function photoKey(file) {
+    return `${file.name}:${file.size}:${file.lastModified}`;
+  }
+
+  function syncPhotoInput() {
+    if (!photo || typeof DataTransfer !== 'function') return;
+    const transfer = new DataTransfer();
+    selectedPhotos.forEach((file) => transfer.items.add(file));
+    photo.files = transfer.files;
+  }
+
+  function renderPhotoPreviews() {
+    if (!preview) return;
+    previewUrls.splice(0).forEach((url) => URL.revokeObjectURL(url));
+    preview.replaceChildren();
+    if (selectedPhotos.length === 0) {
+      preview.hidden = true;
+      if (photoCountHint) photoCountHint.hidden = true;
+      return;
+    }
+    selectedPhotos.forEach((file, index) => {
+      const url = URL.createObjectURL(file);
+      previewUrls.push(url);
+      const item = document.createElement('div');
+      item.className = 'photo-preview-item';
+      const image = document.createElement('img');
+      image.src = url;
+      image.alt = `Selected fence photo ${index + 1}`;
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'photo-remove';
+      remove.textContent = 'Remove';
+      remove.setAttribute('aria-label', `Remove photo ${index + 1}`);
+      remove.addEventListener('click', () => {
+        selectedPhotos.splice(index, 1);
+        syncPhotoInput();
+        renderPhotoPreviews();
+      });
+      item.append(image, remove);
+      preview.append(item);
+    });
+    preview.hidden = false;
+    if (photoCountHint) {
+      photoCountHint.hidden = false;
+      photoCountHint.textContent = selectedPhotos.length === 1
+        ? '1 photo selected. You can add up to 3 more.'
+        : `${selectedPhotos.length} photos selected.`;
+    }
+  }
+
   if (photo && preview) {
-    const image = preview.querySelector('img');
-    let objectUrl = '';
     photo.addEventListener('change', () => {
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
-      const file = photo.files && photo.files[0];
-      if (!file || !file.type.startsWith('image/')) {
-        preview.hidden = true;
-        return;
+      const incoming = [...(photo.files || [])];
+      for (const file of incoming) {
+        if (!file.type.startsWith('image/') && !/\.(jpe?g|png|webp|gif|heic|heif)$/i.test(file.name)) continue;
+        if (selectedPhotos.some((existing) => photoKey(existing) === photoKey(file))) continue;
+        if (selectedPhotos.length >= maxPhotos) {
+          window.alert('You can add up to 4 photos per entry.');
+          break;
+        }
+        if (file.size > maxBytes) {
+          window.alert('Each photo must be 8 MB or smaller. Choose a smaller one.');
+          continue;
+        }
+        selectedPhotos.push(file);
       }
-      objectUrl = URL.createObjectURL(file);
-      image.src = objectUrl;
-      preview.hidden = false;
+      syncPhotoInput();
+      renderPhotoPreviews();
+    });
+  }
+
+  const gallery = document.querySelector('[data-gallery]');
+  if (gallery) {
+    const main = gallery.querySelector('[data-gallery-main]');
+    gallery.querySelectorAll('[data-gallery-thumb]').forEach((button) => {
+      button.addEventListener('click', () => {
+        if (!main) return;
+        main.src = button.dataset.src || main.src;
+        gallery.querySelectorAll('[data-gallery-thumb]').forEach((thumb) => {
+          thumb.classList.toggle('is-active', thumb === button);
+        });
+      });
     });
   }
 
@@ -50,10 +125,20 @@
   const entryForm = document.querySelector('#entry-form');
   if (entryForm) {
     entryForm.addEventListener('submit', (event) => {
-      const file = photo && photo.files && photo.files[0];
-      if (file && file.size > 8 * 1024 * 1024) {
+      const files = selectedPhotos.length ? selectedPhotos : [...((photo && photo.files) || [])];
+      if (files.length < 1) {
         event.preventDefault();
-        window.alert('That photo is larger than 8 MB. Choose a smaller one.');
+        window.alert('Add 1 to 4 photos of your fence.');
+        return;
+      }
+      if (files.length > maxPhotos) {
+        event.preventDefault();
+        window.alert('You can add up to 4 photos per entry.');
+        return;
+      }
+      if (files.some((file) => file.size > maxBytes)) {
+        event.preventDefault();
+        window.alert('Each photo must be 8 MB or smaller. Choose a smaller one.');
         return;
       }
       const button = entryForm.querySelector('[type="submit"]');

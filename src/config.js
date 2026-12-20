@@ -13,6 +13,7 @@ export function loadConfig(env = process.env, overrides = {}) {
     publicBaseUrl,
     trustProxy: trustValue === '1' || trustValue === true,
     maxUploadBytes: overrides.maxUploadBytes || 8 * 1024 * 1024,
+    maxPhotos: overrides.maxPhotos || 4,
     now: overrides.now || (() => new Date()),
     entryRateLimit: overrides.entryRateLimit ?? 20,
     voteRateLimit: overrides.voteRateLimit ?? 100,

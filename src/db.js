@@ -3,9 +3,14 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
 const ID_RE = /^[A-Za-z0-9_-]{12}$/;
+export const MAX_PHOTOS = 4;
 
 export function isEntryId(value) {
   return ID_RE.test(String(value || ''));
+}
+
+export function isPhotoIndex(value) {
+  return /^[0-3]$/.test(String(value ?? ''));
 }
 
 export function openDatabase(dataDir) {
@@ -35,19 +40,55 @@ export function openDatabase(dataDir) {
     );
     CREATE INDEX IF NOT EXISTS idx_votes_entry ON votes(entry_id);
     CREATE INDEX IF NOT EXISTS idx_entries_created ON entries(created_at);
+    CREATE TABLE IF NOT EXISTS photos (
+      entry_id TEXT NOT NULL REFERENCES entries(id) ON DELETE CASCADE,
+      photo_index INTEGER NOT NULL,
+      filename TEXT NOT NULL,
+      PRIMARY KEY (entry_id, photo_index)
+    );
     CREATE TABLE IF NOT EXISTS rate_limits (
       bucket TEXT PRIMARY KEY,
       count INTEGER NOT NULL,
       reset_at INTEGER NOT NULL
     );
   `);
+  backfillPhotoRows(db, dataDir);
   return db;
 }
 
-export function photoFile(dataDir, id) {
-  if (!isEntryId(id)) return null;
-  return path.join(dataDir, 'uploads', `${id}.jpg`);
+export function photoFilename(id, index = 0) {
+  const n = Number(index);
+  if (!isEntryId(id) || !Number.isInteger(n) || n < 0 || n >= MAX_PHOTOS) return null;
+  return n === 0 ? `${id}.jpg` : `${id}-${n}.jpg`;
 }
+
+export function photoFile(dataDir, id, index = 0) {
+  const filename = photoFilename(id, index);
+  if (!filename) return null;
+  return path.join(dataDir, 'uploads', filename);
+}
+
+function backfillPhotoRows(db, dataDir) {
+  const missing = db.prepare(`
+    SELECT e.id FROM entries e
+    WHERE NOT EXISTS (SELECT 1 FROM photos p WHERE p.entry_id = e.id)
+  `).all();
+  const insert = db.prepare(`
+    INSERT INTO photos (entry_id, photo_index, filename) VALUES (?, 0, ?)
+  `);
+  for (const entry of missing) {
+    const filePath = photoFile(dataDir, entry.id, 0);
+    if (filePath && fs.existsSync(filePath)) insert.run(entry.id, photoFilename(entry.id, 0));
+  }
+}
+
+const PHOTO_COUNT_SQL = `
+  CASE
+    WHEN (SELECT COUNT(*) FROM photos p WHERE p.entry_id = e.id) > 0
+    THEN (SELECT COUNT(*) FROM photos p WHERE p.entry_id = e.id)
+    ELSE 1
+  END AS photo_count
+`;
 
 function withTransaction(db, fn) {
   db.exec('BEGIN IMMEDIATE');
@@ -82,24 +123,47 @@ export function hitRateLimit(db, bucket, limit, windowMs, nowMs) {
 }
 
 export function insertEntry(db, entry) {
-  db.prepare(`
-    INSERT INTO entries (id, full_name, email, phone, neighborhood, note, created_at, hidden)
-    VALUES (?, ?, ?, ?, ?, ?, ?, 0)
-  `).run(
-    entry.id,
-    entry.full_name,
-    entry.email,
-    entry.phone,
-    entry.neighborhood,
-    entry.note,
-    entry.created_at,
-  );
+  const photoCount = Math.max(1, Math.min(MAX_PHOTOS, Number(entry.photo_count) || 1));
+  withTransaction(db, () => {
+    db.prepare(`
+      INSERT INTO entries (id, full_name, email, phone, neighborhood, note, created_at, hidden)
+      VALUES (?, ?, ?, ?, ?, ?, ?, 0)
+    `).run(
+      entry.id,
+      entry.full_name,
+      entry.email,
+      entry.phone,
+      entry.neighborhood,
+      entry.note,
+      entry.created_at,
+    );
+    const insertPhoto = db.prepare(`
+      INSERT INTO photos (entry_id, photo_index, filename) VALUES (?, ?, ?)
+    `);
+    for (let index = 0; index < photoCount; index += 1) {
+      insertPhoto.run(entry.id, index, photoFilename(entry.id, index));
+    }
+  });
+}
+
+export function listPhotoIndexes(db, id) {
+  if (!isEntryId(id)) return [];
+  const rows = db.prepare(`
+    SELECT photo_index FROM photos WHERE entry_id = ? ORDER BY photo_index ASC
+  `).all(id);
+  if (rows.length === 0) return [0];
+  return rows.map((row) => Number(row.photo_index));
+}
+
+export function entryHasPhoto(db, id, index) {
+  if (!isEntryId(id) || !isPhotoIndex(index)) return false;
+  return listPhotoIndexes(db, id).includes(Number(index));
 }
 
 export function listPublicEntries(db) {
   return db.prepare(`
     SELECT e.id, e.full_name, e.neighborhood, e.note, e.created_at,
-           COUNT(v.id) AS vote_count
+           COUNT(v.id) AS vote_count, ${PHOTO_COUNT_SQL}
     FROM entries e
     LEFT JOIN votes v ON v.entry_id = e.id
     WHERE e.hidden = 0
@@ -111,7 +175,7 @@ export function getPublicEntry(db, id) {
   if (!isEntryId(id)) return null;
   const row = db.prepare(`
     SELECT e.id, e.full_name, e.neighborhood, e.note, e.created_at,
-           COUNT(v.id) AS vote_count
+           COUNT(v.id) AS vote_count, ${PHOTO_COUNT_SQL}
     FROM entries e
     LEFT JOIN votes v ON v.entry_id = e.id
     WHERE e.id = ? AND e.hidden = 0
@@ -123,7 +187,7 @@ export function getPublicEntry(db, id) {
 export function listAdminEntries(db) {
   return db.prepare(`
     SELECT e.id, e.full_name, e.email, e.phone, e.neighborhood, e.note,
-           e.created_at, e.hidden, COUNT(v.id) AS vote_count
+           e.created_at, e.hidden, COUNT(v.id) AS vote_count, ${PHOTO_COUNT_SQL}
     FROM entries e
     LEFT JOIN votes v ON v.entry_id = e.id
     GROUP BY e.id
@@ -135,7 +199,7 @@ export function getAdminEntry(db, id) {
   if (!isEntryId(id)) return null;
   const row = db.prepare(`
     SELECT e.id, e.full_name, e.email, e.phone, e.neighborhood, e.note,
-           e.created_at, e.hidden, COUNT(v.id) AS vote_count
+           e.created_at, e.hidden, COUNT(v.id) AS vote_count, ${PHOTO_COUNT_SQL}
     FROM entries e
     LEFT JOIN votes v ON v.entry_id = e.id
     WHERE e.id = ?
@@ -214,5 +278,10 @@ export function sortEntries(entries, sort) {
 }
 
 function normalizeCount(row) {
-  return { ...row, vote_count: Number(row.vote_count) || 0, hidden: Number(row.hidden) || 0 };
+  return {
+    ...row,
+    vote_count: Number(row.vote_count) || 0,
+    hidden: Number(row.hidden) || 0,
+    photo_count: Math.max(1, Number(row.photo_count) || 1),
+  };
 }

@@ -22,14 +22,18 @@ import {
   attachRanks,
   castVote,
   deleteEntry,
+  entryHasPhoto,
   getAdminEntry,
   getPublicEntry,
   hitRateLimit,
   insertEntry,
   isEntryId,
+  isPhotoIndex,
   listAdminEntries,
+  listPhotoIndexes,
   listPublicEntries,
   listVotes,
+  MAX_PHOTOS,
   openDatabase,
   photoFile,
   setEntryHidden,
@@ -58,6 +62,7 @@ export function createApp(config) {
     voteRateLimit: 100,
     rateWindowMs: 60 * 60 * 1000,
     maxUploadBytes: 8 * 1024 * 1024,
+    maxPhotos: MAX_PHOTOS,
     trustProxy: false,
     publicBaseUrl: '',
     adminPassword: '',
@@ -79,7 +84,7 @@ export function createApp(config) {
     res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
     res.setHeader('Content-Security-Policy', [
       "default-src 'self'",
-      "img-src 'self' data:",
+      "img-src 'self' data: blob:",
       "style-src 'self'",
       "script-src 'self'",
       "form-action 'self'",
@@ -101,7 +106,7 @@ export function createApp(config) {
     storage: multer.memoryStorage(),
     limits: {
       fileSize: settings.maxUploadBytes,
-      files: 1,
+      files: 8,
       fields: 12,
       fieldSize: 16 * 1024,
     },
@@ -157,19 +162,26 @@ export function createApp(config) {
       const note = validateNote(req.body?.note);
       if (note.error) return fail(400, note.error);
       if (req.body?.agree !== 'yes') return fail(400, 'rules');
-      if (!req.file?.buffer?.length) return fail(400, 'photo_missing');
+      const files = uploadedPhotos(req);
+      if (files.length === 0) return fail(400, 'photo_missing');
+      if (files.length > settings.maxPhotos) return fail(400, 'photo_too_many');
+      if (files.some((file) => !file?.buffer?.length)) return fail(400, 'photo_missing');
 
-      let jpeg;
+      const jpegs = [];
       try {
-        jpeg = await processPhoto(req.file.buffer);
+        for (const file of files) {
+          jpegs.push(await processPhoto(file.buffer));
+        }
       } catch (error) {
         return fail(400, ERRORS[error.code] ? error.code : 'photo_invalid');
       }
 
       const id = createId();
-      const filePath = photoFile(dataDir, id);
-      await writePhoto(filePath, jpeg);
       try {
+        for (let index = 0; index < jpegs.length; index += 1) {
+          const filePath = photoFile(dataDir, id, index);
+          await writePhoto(filePath, jpegs[index]);
+        }
         insertEntry(db, {
           id,
           full_name: fullName,
@@ -178,9 +190,10 @@ export function createApp(config) {
           neighborhood,
           note: note.value,
           created_at: settings.now().toISOString(),
+          photo_count: jpegs.length,
         });
       } catch (error) {
-        await removePhoto(filePath);
+        await removeAllPhotos(dataDir, id);
         throw error;
       }
       res.redirect(303, `/e/${id}?submitted=1`);
@@ -194,7 +207,7 @@ export function createApp(config) {
     if (!entry) return sendHtml(res, 404, renderNotFound(viewBase(req)));
     sendHtml(res, 200, renderEntry({
       ...viewBase(req),
-      entry,
+      entry: withPhotos(entry),
       closed: isClosed(settings.now()),
       error: '',
       values: { email: '', phone: '' },
@@ -216,7 +229,7 @@ export function createApp(config) {
         if (!entry) return sendHtml(res, 404, renderNotFound(viewBase(req)));
         sendHtml(res, status, renderEntry({
           ...viewBase(req),
-          entry,
+          entry: withPhotos(entry),
           closed: isClosed(settings.now()),
           error: code,
           values: {
@@ -263,9 +276,12 @@ export function createApp(config) {
     }
   });
 
+  app.get('/media/:id/:photoIndex', (req, res) => {
+    sendPublicPhoto(req, res, req.params.id, req.params.photoIndex);
+  });
+
   app.get('/media/:id', (req, res) => {
-    if (!getPublicEntry(db, req.params.id)) return res.status(404).end();
-    sendPhoto(res, req.params.id, 'public, max-age=86400');
+    sendPublicPhoto(req, res, req.params.id, 0);
   });
 
   app.get('/admin', (req, res) => {
@@ -276,7 +292,7 @@ export function createApp(config) {
     sendAdmin(res, 200, renderDashboard({
       ...viewBase(req),
       csrf: session.csrf,
-      entries: listAdminEntries(db),
+      entries: listAdminEntries(db).map(withPhotos),
       votes: listVotes(db),
       notice: knownNotice(req.query.notice),
     }));
@@ -345,10 +361,12 @@ export function createApp(config) {
     ], rows);
   });
 
+  app.get('/admin/media/:id/:photoIndex', (req, res) => {
+    sendAdminPhoto(req, res, req.params.id, req.params.photoIndex);
+  });
+
   app.get('/admin/media/:id', (req, res) => {
-    if (!requireAdmin(req, res)) return;
-    if (!getAdminEntry(db, req.params.id)) return res.status(404).end();
-    sendPhoto(res, req.params.id, 'private, no-store');
+    sendAdminPhoto(req, res, req.params.id, 0);
   });
 
   app.post('/admin/entries/:id/hide', (req, res) => {
@@ -375,10 +393,10 @@ export function createApp(config) {
       const entry = getAdminEntry(db, req.params.id);
       if (!entry) return sendAdmin(res, 404, renderNotFound(viewBase(req)));
       if (req.body?.confirm !== 'yes') {
-        return sendAdmin(res, 200, renderDeleteConfirm({ ...viewBase(req), entry, csrf: session.csrf }));
+        return sendAdmin(res, 200, renderDeleteConfirm({ ...viewBase(req), entry: withPhotos(entry), csrf: session.csrf }));
       }
       deleteEntry(db, entry.id);
-      await removePhoto(photoFile(dataDir, entry.id));
+      await removeAllPhotos(dataDir, entry.id);
       res.redirect(303, '/admin?notice=removed');
     } catch (error) {
       next(error);
@@ -402,9 +420,16 @@ export function createApp(config) {
   return app;
 
   function receiveEntry(req, res, next) {
-    upload.single('photo')(req, res, (error) => {
+    upload.fields([
+      { name: 'photos', maxCount: 8 },
+      { name: 'photo', maxCount: 8 },
+    ])(req, res, (error) => {
       if (error?.code === 'LIMIT_FILE_SIZE') {
         req.photoError = 'photo_large';
+        return next();
+      }
+      if (error?.code === 'LIMIT_FILE_COUNT' || error?.code === 'LIMIT_UNEXPECTED_FILE') {
+        req.photoError = 'photo_too_many';
         return next();
       }
       if (error) {
@@ -415,13 +440,43 @@ export function createApp(config) {
     });
   }
 
+  function uploadedPhotos(req) {
+    const files = [];
+    const groups = req.files || {};
+    for (const key of ['photos', 'photo']) {
+      for (const file of groups[key] || []) files.push(file);
+    }
+    return files;
+  }
+
+  function withPhotos(entry) {
+    if (!entry) return entry;
+    const indexes = listPhotoIndexes(db, entry.id);
+    return {
+      ...entry,
+      photo_count: indexes.length || entry.photo_count || 1,
+      photo_indexes: indexes,
+    };
+  }
+
   function viewBase(req) {
     return { base: requestBase(req, settings), now: settings.now() };
   }
 
   function publicEntry(id) {
     const board = attachRanks(listPublicEntries(db));
-    return board.find((entry) => entry.id === id) || null;
+    return withPhotos(board.find((entry) => entry.id === id) || null);
+  }
+
+  function sendPublicPhoto(req, res, id, photoIndex) {
+    if (!getPublicEntry(db, id)) return res.status(404).end();
+    sendPhoto(res, id, photoIndex, 'public, max-age=86400');
+  }
+
+  function sendAdminPhoto(req, res, id, photoIndex) {
+    if (!requireAdmin(req, res)) return;
+    if (!getAdminEntry(db, id)) return res.status(404).end();
+    sendPhoto(res, id, photoIndex, 'private, no-store');
   }
 
   function currentSession(req) {
@@ -448,13 +503,21 @@ export function createApp(config) {
     sendAdmin(res, 403, renderLogin({ ...viewBase(req), error: 'csrf' }));
   }
 
-  function sendPhoto(res, id, cacheControl) {
-    const filePath = photoFile(dataDir, id);
+  function sendPhoto(res, id, photoIndex, cacheControl) {
+    const index = photoIndex === 0 || photoIndex === '0' ? 0 : photoIndex;
+    if (!isPhotoIndex(index) || !entryHasPhoto(db, id, index)) return res.status(404).end();
+    const filePath = photoFile(dataDir, id, index);
     if (!filePath || !fs.existsSync(filePath)) return res.status(404).end();
     res.setHeader('Content-Type', 'image/jpeg');
     res.setHeader('Cache-Control', cacheControl);
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.sendFile(filePath);
+  }
+}
+
+async function removeAllPhotos(dataDir, id) {
+  for (let index = 0; index < MAX_PHOTOS; index += 1) {
+    await removePhoto(photoFile(dataDir, id, index));
   }
 }
 
