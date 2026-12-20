@@ -1,6 +1,6 @@
 # Jacksonville's Ugliest Fence Giveaway — Top Fence LLC
 
-Public contest site for Top Fence LLC. Homeowners in the Jacksonville and St. Johns area submit a photo of their fence. Friends, family, and neighbors vote. The entry with the most votes when the contest closes wins a brand-new fence replacement in 2027. There is no dollar cap.
+Public contest site for Top Fence LLC. Homeowners in the Jacksonville and St. Johns area submit 1 to 4 photos of their fence. Friends, family, and neighbors vote. The entry with the most votes when the contest closes wins a brand-new fence replacement in 2027. There is no dollar cap.
 
 Entries and voting close **January 30, 2027 at 11:59 PM Eastern Time**. After that moment the server rejects new entries and votes. The public page shows a first name, neighborhood or ZIP, note, photo, and vote count. Email addresses, phone numbers, and last names stay off the public pages.
 
@@ -18,7 +18,7 @@ npm start
 
 Open http://localhost:3000. Admin is at http://localhost:3000/admin.
 
-`npm test` covers entry creation, one-vote enforcement, the close deadline, photo checks, and CSV export.
+`npm test` covers entry creation, one-vote enforcement, the close deadline, 1-to-4 photo checks, and CSV export.
 
 ## Environment
 
@@ -35,11 +35,11 @@ Copy `.env.example` when you want a local env file. `.env` is gitignored.
 
 ## What is stored
 
-- `DATA_DIR/giveaway.sqlite` holds entrants, votes, and rate-limit counters.
-- `DATA_DIR/uploads` holds fence photos. Uploads are re-encoded as JPEG and location data is stripped before they are public.
+- `DATA_DIR/giveaway.sqlite` holds entrants, votes, photo records, and rate-limit counters.
+- `DATA_DIR/uploads` holds fence photos. The first photo stays at `{entryId}.jpg` so `/media/:entryId` keeps working. Extra photos are stored as `{entryId}-1.jpg` through `{entryId}-3.jpg` and served at `/media/:entryId/:photoIndex`. Uploads are re-encoded as JPEG and location data is stripped before they are public.
 - Restarting the app does not erase that folder.
 
-Admin can download entrants and voters as CSV, hide an entry, or remove it (which also deletes its votes and photo).
+Admin can download entrants and voters as CSV, hide an entry, or remove it (which also deletes its votes and every photo).
 
 ## Launch
 

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -66,6 +67,11 @@ test('empty board, branding, and private admin lock', async () => {
     assert.match(html, /January 30, 2027 at 11:59 PM ET/);
     assert.match(html, /No dollar cap/);
     assert.match(html, /\/logo\.png/);
+    assert.match(html, /Add 1 to 4 photos/);
+    assert.match(html, /up to 8 MB each/);
+    assert.match(html, /name="photos"/);
+    assert.match(html, /multiple/);
+    assert.match(html, /accept="image\/\*"/);
     assert.doesNotMatch(html, FORBIDDEN);
   });
 
@@ -129,6 +135,9 @@ test('entry, voting, privacy, share links, and admin export', async () => {
     assert.equal(meta.format, 'jpeg');
     assert.equal(meta.exif, undefined);
     assert.equal(mediaBytes.includes(Buffer.from('SECRET_EXIF_TOKEN')), false);
+    const coverAlias = await fetch(`${base}/media/${id}/0`);
+    assert.equal(coverAlias.status, 200);
+    assert.equal((await fetch(`${base}/media/${id}/1`)).status, 404);
 
     const board = await fetch(`${base}/?sort=top`);
     const boardHtml = await board.text();
@@ -252,6 +261,7 @@ test('entry, voting, privacy, share links, and admin export', async () => {
     assert.doesNotMatch(hiddenHtml, new RegExp(`data-entry-id="${id}"`));
     assert.equal((await fetch(`${base}/e/${id}`)).status, 404);
     assert.equal((await fetch(`${base}/media/${id}`)).status, 404);
+    assert.equal((await fetch(`${base}/media/${id}/0`)).status, 404);
 
     const restored = await fetch(`${base}/admin/entries/${id}/unhide`, {
       method: 'POST',
@@ -278,6 +288,146 @@ test('entry, voting, privacy, share links, and admin export', async () => {
     assert.equal((await fetch(`${base}/e/${id}`)).status, 404);
     const finalCsv = await fetch(`${base}/admin/entrants.csv`, { headers: { cookie } });
     assert.doesNotMatch(await finalCsv.text(), /Alex Zzylphon/);
+  });
+});
+
+test('accepts 1 to 4 photos, serves each one, and removes every photo with the entry', async () => {
+  await withServer({}, async (base, dir) => {
+    const one = await fetch(`${base}/entries`, {
+      method: 'POST',
+      body: entryForm({
+        full_name: 'Alex Zzylphon',
+        email: 'alex.one@example.com',
+        phone: '904-555-0134',
+        neighborhood: 'Riverside',
+        note: 'One photo',
+        photos: [await photo(640, 480, { r: 92, g: 64, b: 38 })],
+      }),
+      redirect: 'manual',
+    });
+    assert.equal(one.status, 303);
+    const oneId = one.headers.get('location').split('/')[2].split('?')[0];
+    const onePage = await fetch(`${base}/e/${oneId}`);
+    const oneHtml = await onePage.text();
+    assert.equal(onePage.status, 200);
+    assert.match(oneHtml, new RegExp(`/media/${oneId}`));
+    assert.doesNotMatch(oneHtml, /data-gallery-thumb/);
+    const oneBoard = await (await fetch(`${base}/`)).text();
+    assert.doesNotMatch(oneBoard, /1 photos/);
+    assert.equal((await fetch(`${base}/media/${oneId}`)).status, 200);
+    assert.equal(existsSync(path.join(dir, 'uploads', `${oneId}.jpg`)), true);
+
+    const fourPhotos = await Promise.all([
+      photo(700, 520, { r: 40, g: 40, b: 40 }),
+      photo(710, 530, { r: 80, g: 50, b: 30 }),
+      photo(720, 540, { r: 30, g: 70, b: 40 }),
+      photo(730, 550, { r: 50, g: 40, b: 80 }),
+    ]);
+    const four = await fetch(`${base}/entries`, {
+      method: 'POST',
+      body: entryForm({
+        full_name: 'Riley Builder',
+        email: 'riley.four@example.com',
+        phone: '904-555-0144',
+        neighborhood: 'San Marco',
+        note: 'Four photos',
+        photos: fourPhotos,
+      }),
+      redirect: 'manual',
+    });
+    assert.equal(four.status, 303);
+    const fourId = four.headers.get('location').split('/')[2].split('?')[0];
+    const fourPage = await fetch(`${base}/e/${fourId}`);
+    const fourHtml = await fourPage.text();
+    assert.equal(fourPage.status, 200);
+    assert.match(fourHtml, /data-gallery-thumb/);
+    assert.match(fourHtml, new RegExp(`/media/${fourId}/1`));
+    assert.match(fourHtml, new RegExp(`/media/${fourId}/2`));
+    assert.match(fourHtml, new RegExp(`/media/${fourId}/3`));
+    assert.match(fourHtml, /https:\/\/giveaway\.example\/media\//);
+
+    const board = await (await fetch(`${base}/`)).text();
+    assert.match(board, /4 photos/);
+    assert.match(board, new RegExp(`data-entry-id="${fourId}"`));
+
+    const cover = Buffer.from(await (await fetch(`${base}/media/${fourId}`)).arrayBuffer());
+    const first = Buffer.from(await (await fetch(`${base}/media/${fourId}/0`)).arrayBuffer());
+    assert.equal(Buffer.compare(cover, first), 0);
+    for (let index = 0; index < 4; index += 1) {
+      const media = await fetch(`${base}/media/${fourId}/${index}`);
+      const bytes = Buffer.from(await media.arrayBuffer());
+      assert.equal(media.status, 200);
+      assert.match(media.headers.get('content-type'), /image\/jpeg/);
+      const meta = await sharp(bytes).metadata();
+      assert.equal(meta.format, 'jpeg');
+      assert.equal(meta.exif, undefined);
+      assert.equal(bytes.includes(Buffer.from('SECRET_EXIF_TOKEN')), false);
+      const filename = index === 0 ? `${fourId}.jpg` : `${fourId}-${index}.jpg`;
+      assert.equal(existsSync(path.join(dir, 'uploads', filename)), true);
+    }
+    assert.equal((await fetch(`${base}/media/${fourId}/4`)).status, 404);
+
+    const missing = await fetch(`${base}/entries`, {
+      method: 'POST',
+      body: entryForm({
+        full_name: 'Sam Builder',
+        email: 'sam.none@example.com',
+        phone: '904-555-0101',
+        neighborhood: '32205',
+        note: '',
+        photos: [],
+      }),
+    });
+    assert.equal(missing.status, 400);
+    assert.match(await missing.text(), /Add 1 to 4 photos/);
+
+    const tooMany = await fetch(`${base}/entries`, {
+      method: 'POST',
+      body: entryForm({
+        full_name: 'Sam Builder',
+        email: 'sam.five@example.com',
+        phone: '904-555-0108',
+        neighborhood: '32205',
+        note: '',
+        photos: [...fourPhotos, await photo(640, 480)],
+      }),
+    });
+    assert.equal(tooMany.status, 400);
+    assert.match(await tooMany.text(), /up to 4 photos/);
+
+    const login = await fetch(`${base}/admin/login`, {
+      method: 'POST',
+      redirect: 'manual',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ password: PASSWORD }),
+    });
+    const cookie = sessionCookie(login);
+    const dashboard = await fetch(`${base}/admin`, { headers: { cookie } });
+    const dashHtml = await dashboard.text();
+    assert.match(dashHtml, new RegExp(`/admin/media/${fourId}`));
+    assert.match(dashHtml, new RegExp(`/admin/media/${fourId}/1`));
+    assert.match(dashHtml, new RegExp(`/admin/media/${fourId}/2`));
+    assert.match(dashHtml, new RegExp(`/admin/media/${fourId}/3`));
+    for (let index = 0; index < 4; index += 1) {
+      const adminMedia = await fetch(`${base}/admin/media/${fourId}/${index}`, { headers: { cookie } });
+      assert.equal(adminMedia.status, 200);
+    }
+    const csrf = dashHtml.match(/name="csrf" value="([^"]+)"/)[1];
+    const removed = await fetch(`${base}/admin/entries/${fourId}/delete`, {
+      method: 'POST',
+      redirect: 'manual',
+      headers: { cookie, 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ csrf, confirm: 'yes' }),
+    });
+    assert.equal(removed.status, 303);
+    assert.equal((await fetch(`${base}/e/${fourId}`)).status, 404);
+    assert.equal((await fetch(`${base}/media/${fourId}`)).status, 404);
+    for (let index = 0; index < 4; index += 1) {
+      assert.equal((await fetch(`${base}/media/${fourId}/${index}`)).status, 404);
+      const filename = index === 0 ? `${fourId}.jpg` : `${fourId}-${index}.jpg`;
+      assert.equal(existsSync(path.join(dir, 'uploads', filename)), false);
+    }
+    assert.equal(existsSync(path.join(dir, 'uploads', `${oneId}.jpg`)), true);
   });
 });
 
@@ -404,7 +554,7 @@ async function withServer(overrides, fn) {
   await new Promise((resolve) => server.once('listening', resolve));
   const { port } = server.address();
   try {
-    await fn(`http://127.0.0.1:${port}`);
+    await fn(`http://127.0.0.1:${port}`, dir);
   } finally {
     resetLoginAttempts();
     await new Promise((resolve) => server.close(resolve));
@@ -413,15 +563,15 @@ async function withServer(overrides, fn) {
   }
 }
 
-async function photo(width, height) {
+async function photo(width, height, background = { r: 92, g: 64, b: 38 }) {
   return sharp({
-    create: { width, height, channels: 3, background: { r: 92, g: 64, b: 38 } },
+    create: { width, height, channels: 3, background },
   }).jpeg().withMetadata({
     exif: { IFD0: { ImageDescription: 'SECRET_EXIF_TOKEN' } },
   }).toBuffer();
 }
 
-function entryForm({ full_name, email, phone, neighborhood, note, photo: file, filename = 'fence.jpg' }) {
+function entryForm({ full_name, email, phone, neighborhood, note, photo: file, photos, filename = 'fence.jpg' }) {
   const form = new FormData();
   form.set('full_name', full_name);
   form.set('email', email);
@@ -430,8 +580,11 @@ function entryForm({ full_name, email, phone, neighborhood, note, photo: file, f
   form.set('note', note);
   form.set('agree', 'yes');
   form.set('company_website', '');
-  const blob = file instanceof Blob ? file : new Blob([file], { type: 'image/jpeg' });
-  form.set('photo', blob, filename);
+  const files = photos || (file ? [file] : []);
+  files.forEach((item, index) => {
+    const blob = item instanceof Blob ? item : new Blob([item], { type: 'image/jpeg' });
+    form.append(photos ? 'photos' : 'photo', blob, photos ? `fence-${index + 1}.jpg` : filename);
+  });
   return form;
 }
 

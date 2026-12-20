@@ -24,7 +24,7 @@ export function renderHome(view) {
   const entries = view.entries || [];
   const totalVotes = entries.reduce((sum, entry) => sum + entry.vote_count, 0);
   const error = view.error ? errorMessage(view.error) : '';
-  const photoNote = view.photoAgain ? ' Choose your fence photo again before resubmitting.' : '';
+  const photoNote = view.photoAgain ? ' Choose your fence photos again before resubmitting.' : '';
   const contestUrl = `${view.base}/`;
   return layout({
     title: PAGE_TITLE,
@@ -65,7 +65,7 @@ export function renderHome(view) {
             <li>
               <span>1</span>
               <h3>Show the fence</h3>
-              <p>Snap a photo of the fence you have been meaning to replace. Add your neighborhood or ZIP.</p>
+              <p>Add 1 to 4 photos of the fence you have been meaning to replace. Add your neighborhood or ZIP.</p>
             </li>
             <li>
               <span>2</span>
@@ -141,7 +141,7 @@ function entryForm(view, error, photoNote) {
     <div class="form-banner">Submit your ugly fence</div>
     <div class="form-body">
       <h2>Get your voting link</h2>
-      <p>Your first name, neighborhood, note, and photo go on the public board. Your email, phone, and last name stay private.</p>
+      <p>Your first name, neighborhood, note, and photos go on the public board. Your email, phone, and last name stay private.</p>
       ${banner('error', error ? `${error}${photoNote}` : '')}
       <div class="hp" aria-hidden="true">
         <label>Company website <input name="company_website" tabindex="-1" autocomplete="off"></label>
@@ -197,18 +197,17 @@ function entryForm(view, error, photoNote) {
         ${fieldError(view.error, 'note') ? `<p class="field-error">${escapeHtml(fieldError(view.error, 'note'))}</p>` : ''}
       </div>
       <div class="field${fieldError(view.error, 'photo') ? ' has-error' : ''}">
-        <label for="photo">Photo of your ugly fence <span class="req">Required</span></label>
-        <input id="photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp,image/gif,.jpg,.jpeg,.png,.webp,.gif,.heic,.heif" required aria-describedby="photo-hint${fieldError(view.error, 'photo') ? ' photo-error' : ''}" ${fieldError(view.error, 'photo') ? 'aria-invalid="true"' : ''}>
-        <p class="hint" id="photo-hint">JPG, PNG, WEBP, or GIF. Up to 8 MB. Photos are converted to JPG and location data is removed before anything goes public.</p>
+        <label for="photo">Add 1 to 4 photos <span class="req">Required</span></label>
+        <input id="photo" name="photos" type="file" accept="image/*" multiple required aria-describedby="photo-hint${fieldError(view.error, 'photo') ? ' photo-error' : ''}" ${fieldError(view.error, 'photo') ? 'aria-invalid="true"' : ''}>
+        <p class="hint" id="photo-hint">Add 1 to 4 photos, up to 8 MB each. You can add them one at a time or all at once, and remove any photo before you submit. Photos are converted to JPG and location data is removed before anything goes public.</p>
+        <p class="hint" id="photo-count-hint" hidden></p>
         ${fieldError(view.error, 'photo') ? `<p class="field-error" id="photo-error">${escapeHtml(fieldError(view.error, 'photo'))}</p>` : ''}
-        <div id="photo-preview" class="photo-preview" hidden>
-          <img alt="Selected fence photo preview">
-        </div>
+        <div id="photo-preview" class="photo-preview" hidden></div>
       </div>
       <div class="check${fieldError(view.error, 'agree') ? ' has-error' : ''}">
         <label for="agree">
           <input id="agree" name="agree" type="checkbox" value="yes" ${values.agree ? 'checked' : ''} required>
-          <span>I agree to the <a href="#rules">giveaway rules</a>. I have the right to share this photo.</span>
+          <span>I agree to the <a href="#rules">giveaway rules</a>. I have the right to share these photos.</span>
         </label>
         ${fieldError(view.error, 'agree') ? `<p class="field-error">${escapeHtml(fieldError(view.error, 'agree'))}</p>` : ''}
       </div>
@@ -256,10 +255,7 @@ export function renderEntry(view) {
         <p class="back-link"><a href="/#leaderboard">All fences</a></p>
         ${notices}
         <div class="entry-layout">
-          <div class="entry-photo">
-            <img src="/media/${escapeHtml(entry.id)}" alt="Fence entered by ${escapeHtml(name)} in ${escapeHtml(entry.neighborhood)}" width="1200" height="900">
-            <span class="rank ${rankClass}" data-rank>${escapeHtml(ordinal(entry.rank))}</span>
-          </div>
+          ${entryGallery(entry, name, rankClass)}
           <div class="entry-copy">
             <p class="eyebrow">Rank <span data-rank-text>${escapeHtml(ordinal(entry.rank))}</span></p>
             <h1>${escapeHtml(name)}</h1>
@@ -274,6 +270,34 @@ export function renderEntry(view) {
         </div>
       </article>`,
   });
+}
+
+function entryGallery(entry, name, rankClass) {
+  const indexes = entry.photo_indexes?.length ? entry.photo_indexes : [0];
+  const alt = `Fence entered by ${escapeHtml(name)} in ${escapeHtml(entry.neighborhood)}`;
+  const thumbs = indexes.length > 1
+    ? `<div class="entry-thumbs" role="list">${indexes.map((index, position) => {
+      const src = index === 0 ? `/media/${escapeHtml(entry.id)}` : `/media/${escapeHtml(entry.id)}/${index}`;
+      return `<button type="button" class="entry-thumb${position === 0 ? ' is-active' : ''}" data-gallery-thumb data-src="${src}" aria-label="Show photo ${position + 1} of ${indexes.length}">
+        <img src="${src}" alt="" width="160" height="120" loading="lazy" decoding="async">
+      </button>`;
+    }).join('')}</div>`
+    : '';
+  return `<div class="entry-gallery" data-gallery>
+          <div class="entry-photo">
+            <img data-gallery-main src="/media/${escapeHtml(entry.id)}" alt="${alt}" width="1200" height="900">
+            <span class="rank ${rankClass}" data-rank>${escapeHtml(ordinal(entry.rank))}</span>
+          </div>
+          ${thumbs}
+        </div>`;
+}
+
+function adminPhotoThumbs(entry, className = 'thumb') {
+  const indexes = entry.photo_indexes?.length ? entry.photo_indexes : [0];
+  return `<div class="admin-photos">${indexes.map((index) => {
+    const src = index === 0 ? `/admin/media/${escapeHtml(entry.id)}` : `/admin/media/${escapeHtml(entry.id)}/${index}`;
+    return `<a href="${src}" target="_blank" rel="noopener noreferrer"><img class="${className}" src="${src}" alt="Photo ${index + 1} of ${indexes.length}"></a>`;
+  }).join('')}</div>`;
 }
 
 function voteForm(view, pageUrl) {
@@ -319,12 +343,12 @@ function rulesHtml() {
     <dl>
       <div><dt>Sponsor</dt><dd>Top Fence LLC, Jacksonville. Call <a href="tel:9049999779">904-999-9779</a>.</dd></div>
       <div><dt>Prize</dt><dd>One winner receives a free brand-new fence replacement in 2027. There is no dollar cap on the replacement.</dd></div>
-      <div><dt>How to enter</dt><dd>Submit the form with your full name, email, phone, Jacksonville or St. Johns neighborhood or ZIP code, and a photo of the fence. No purchase necessary.</dd></div>
+      <div><dt>How to enter</dt><dd>Submit the form with your full name, email, phone, Jacksonville or St. Johns neighborhood or ZIP code, and 1 to 4 photos of the fence. No purchase necessary.</dd></div>
       <div><dt>Who wins</dt><dd>The entry with the most votes when the contest closes wins. If two entries tie, the one submitted earlier wins.</dd></div>
       <div><dt>Voting</dt><dd>One vote per person. A repeated email address or phone number cannot vote again. Votes are checked on the server.</dd></div>
       <div><dt>Deadline</dt><dd>Entries and voting close January 30, 2027 at 11:59 PM Eastern Time. Anything submitted after that is not counted.</dd></div>
       <div><dt>Winner notification</dt><dd>Top Fence LLC will contact the winner using the email and phone submitted with the entry to schedule the 2027 replacement.</dd></div>
-      <div><dt>Photos</dt><dd>Your first name, neighborhood or ZIP, note, and photo may be shown publicly. Your email, phone, and last name are not. You must have the right to share the photo. Location data is removed from the file before it is shown.</dd></div>
+      <div><dt>Photos</dt><dd>Your first name, neighborhood or ZIP, note, and photos may be shown publicly. Your email, phone, and last name are not. You must have the right to share the photos. Location data is removed from each file before it is shown.</dd></div>
       <div><dt>Removal</dt><dd>Top Fence LLC may hide or remove entries that are spam, off-topic, or inappropriate.</dd></div>
     </dl>
   </div>`;
@@ -461,7 +485,7 @@ function entrantTable(entries, csrf, base) {
       ? adminPost(`/admin/entries/${entry.id}/unhide`, csrf, 'Unhide', 'btn-navy')
       : adminPost(`/admin/entries/${entry.id}/hide`, csrf, 'Hide', 'btn-ghost');
     return `<tr data-filter-row>
-      <td data-label="Photo"><img class="thumb" src="/admin/media/${escapeHtml(entry.id)}" alt=""></td>
+      <td data-label="Photos">${adminPhotoThumbs(entry)}</td>
       <td data-label="Name">${escapeHtml(entry.full_name)}</td>
       <td data-label="Email"><a href="mailto:${escapeHtml(entry.email)}">${escapeHtml(entry.email)}</a></td>
       <td data-label="Phone"><a href="tel:${escapeHtml(entry.phone)}">${escapeHtml(formatPhone(entry.phone))}</a></td>
@@ -471,15 +495,17 @@ function entrantTable(entries, csrf, base) {
       <td data-label="Entered">${escapeHtml(formatTimestamp(entry.created_at))}</td>
       <td data-label="Status"><span class="pill ${entry.hidden ? 'pill-off' : 'pill-on'}">${status}</span></td>
       <td data-label="Actions" class="action-cell">
-        <a href="${escapeHtml(base)}/e/${escapeHtml(entry.id)}">Public link</a>
-        ${toggle}
-        ${adminPost(`/admin/entries/${entry.id}/delete`, csrf, 'Remove', 'btn-danger')}
+        <div class="action-cell-inner">
+          <a href="${escapeHtml(base)}/e/${escapeHtml(entry.id)}">Public link</a>
+          ${toggle}
+          ${adminPost(`/admin/entries/${entry.id}/delete`, csrf, 'Remove', 'btn-danger')}
+        </div>
       </td>
     </tr>`;
   }).join('');
   return `<div class="table-wrap"><table>
     <thead><tr>
-      <th>Photo</th><th>Name</th><th>Email</th><th>Phone</th><th>Neighborhood</th><th>Note</th><th>Votes</th><th>Entered</th><th>Status</th><th>Actions</th>
+      <th>Photos</th><th>Name</th><th>Email</th><th>Phone</th><th>Neighborhood</th><th>Note</th><th>Votes</th><th>Entered</th><th>Status</th><th>Actions</th>
     </tr></thead>
     <tbody>${rows}</tbody>
   </table></div>`;
@@ -517,8 +543,8 @@ export function renderDeleteConfirm(view) {
         <div class="form-banner">Remove entry</div>
         <div class="form-body">
           <h1>Remove this entry?</h1>
-          <p>This deletes <strong>${escapeHtml(entry.full_name)}</strong> in ${escapeHtml(entry.neighborhood)}, the photo, and every vote for this fence. This cannot be undone.</p>
-          <img class="confirm-photo" src="/admin/media/${escapeHtml(entry.id)}" alt="">
+          <p>This deletes <strong>${escapeHtml(entry.full_name)}</strong> in ${escapeHtml(entry.neighborhood)}, every photo, and every vote for this fence. This cannot be undone.</p>
+          <div class="confirm-photos">${adminPhotoThumbs(entry, 'confirm-photo')}</div>
           <input type="hidden" name="csrf" value="${escapeHtml(view.csrf)}">
           <input type="hidden" name="confirm" value="yes">
           <div class="form-actions">

@@ -2,7 +2,7 @@ import { DEADLINE_LABEL, deadlineInstant, remainingParts } from './time.js';
 import { errorMessage } from './messages.js';
 import { firstName, ordinal } from './validate.js';
 
-export const ASSET_V = '1';
+export const ASSET_V = '3';
 
 const DEFAULT_DESCRIPTION = 'Enter Jacksonville\'s Ugliest Fence Giveaway from Top Fence LLC. The most votes win a brand-new fence replacement in 2027. No dollar cap. Entries close January 30, 2027 at 11:59 PM ET.';
 
@@ -208,10 +208,15 @@ export function entryCard(entry, { closed, base }) {
     ? '<span class="btn btn-ghost is-disabled">Voting closed</span>'
     : `<a class="btn btn-gold" href="/e/${escapeHtml(entry.id)}#vote" data-open-vote data-entry-name="${escapeHtml(name)}">Vote</a>`;
   const label = entry.vote_count === 1 ? 'vote' : 'votes';
+  const photoCount = Number(entry.photo_count) || 1;
+  const photoBadge = photoCount > 1
+    ? `<span class="photo-count">${photoCount} photos</span>`
+    : '';
   return `<article class="card${leader}" id="entry-${escapeHtml(entry.id)}" data-entry-id="${escapeHtml(entry.id)}">
     <a class="card-photo" href="/e/${escapeHtml(entry.id)}">
       <img src="/media/${escapeHtml(entry.id)}" alt="Fence entered by ${escapeHtml(name)} in ${escapeHtml(entry.neighborhood)}" width="900" height="675" loading="lazy" decoding="async">
       <span class="rank ${rankClass}" data-rank>${escapeHtml(ordinal(entry.rank))}</span>
+      ${photoBadge}
     </a>
     <div class="card-body">
       <div class="card-top">
@@ -267,6 +272,7 @@ export function fieldError(code, field) {
     neighborhood: 'neighborhood',
     note: 'note',
     photo_missing: 'photo',
+    photo_too_many: 'photo',
     photo_type: 'photo',
     photo_small: 'photo',
     photo_large: 'photo',
