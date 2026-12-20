@@ -2,7 +2,7 @@ import { DEADLINE_LABEL, deadlineInstant, remainingParts } from './time.js';
 import { errorMessage } from './messages.js';
 import { firstName, ordinal } from './validate.js';
 
-export const ASSET_V = '3';
+export const ASSET_V = '4';
 
 const DEFAULT_DESCRIPTION = 'Enter Jacksonville\'s Ugliest Fence Giveaway from Top Fence LLC. The most votes win a brand-new fence replacement in 2027. No dollar cap. Entries close January 30, 2027 at 11:59 PM ET.';
 
@@ -278,6 +278,7 @@ export function fieldError(code, field) {
     photo_large: 'photo',
     photo_invalid: 'photo',
     rules: 'agree',
+    follow: 'follow',
   }[code];
   return owner === field ? errorMessage(code) : '';
 }

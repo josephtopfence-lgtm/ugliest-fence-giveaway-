@@ -12,6 +12,7 @@ export const ERRORS = {
   photo_large: 'Each photo must be 8 MB or smaller. Choose a smaller one.',
   photo_invalid: 'We could not read that photo. Upload a JPG or PNG. On iPhone, use Most Compatible or export the photo as a JPG.',
   rules: 'Check the box to agree to the giveaway rules.',
+  follow: 'Confirm that you follow @topfence.llc on Instagram or Top Fence on Facebook to enter.',
   rate: 'Too many tries from this network. Please wait a bit and try again.',
   origin: 'That submission was rejected.',
   duplicate: 'That email or phone number has already voted. One vote per person.',

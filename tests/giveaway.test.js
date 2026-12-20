@@ -72,6 +72,11 @@ test('empty board, branding, and private admin lock', async () => {
     assert.match(html, /name="photos"/);
     assert.match(html, /multiple/);
     assert.match(html, /accept="image\/\*"/);
+    assert.match(html, /Entrants must be following Top Fence \(@topfence\.llc on Instagram or Top Fence on Facebook\) to enter/);
+    assert.match(html, /Entry checklist/);
+    assert.match(html, /name="follow"/);
+    assert.match(html, /id="follow"/);
+    assert.match(html, /I follow Top Fence: @topfence\.llc on Instagram or Top Fence on Facebook/);
     assert.doesNotMatch(html, FORBIDDEN);
   });
 
@@ -431,6 +436,32 @@ test('accepts 1 to 4 photos, serves each one, and removes every photo with the e
   });
 });
 
+test('rejects entries that omit the Top Fence follow confirmation', async () => {
+  await withServer({}, async (base) => {
+    const response = await fetch(`${base}/entries`, {
+      method: 'POST',
+      body: entryForm({
+        full_name: 'Sam Builder',
+        email: 'sam.follow@example.com',
+        phone: '904-555-0101',
+        neighborhood: '32205',
+        note: '',
+        photo: await photo(400, 320),
+        follow: false,
+      }),
+    });
+    assert.equal(response.status, 400);
+    const html = await response.text();
+    assert.match(html, /Confirm that you follow @topfence\.llc on Instagram or Top Fence on Facebook to enter/);
+    assert.match(html, /id="follow"/);
+    assert.doesNotMatch(html, /id="follow"[^>]*checked/);
+    assert.doesNotMatch(html, FORBIDDEN);
+
+    const board = await (await fetch(`${base}/`)).text();
+    assert.match(board, /Be the first to enter Jacksonville's ugliest fence!/);
+  });
+});
+
 test('rejects bad photos, closed contests, and extra entries over the rate limit', async () => {
   await withServer({ maxUploadBytes: 600 }, async (base) => {
     const big = await photo(900, 700);
@@ -571,14 +602,15 @@ async function photo(width, height, background = { r: 92, g: 64, b: 38 }) {
   }).toBuffer();
 }
 
-function entryForm({ full_name, email, phone, neighborhood, note, photo: file, photos, filename = 'fence.jpg' }) {
+function entryForm({ full_name, email, phone, neighborhood, note, photo: file, photos, filename = 'fence.jpg', follow = true, agree = true }) {
   const form = new FormData();
   form.set('full_name', full_name);
   form.set('email', email);
   form.set('phone', phone);
   form.set('neighborhood', neighborhood);
   form.set('note', note);
-  form.set('agree', 'yes');
+  if (follow) form.set('follow', 'yes');
+  if (agree) form.set('agree', 'yes');
   form.set('company_website', '');
   const files = photos || (file ? [file] : []);
   files.forEach((item, index) => {
