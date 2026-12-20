@@ -401,7 +401,51 @@ input[type="file"] { background: #fffaf0; border-style: dashed; border-color: va
 .hint { color: var(--muted); font-size: 0.95rem; }
 .field-error { color: var(--danger); font-weight: 700; }
 .check label { display: flex; gap: 10px; align-items: flex-start; }
-.check input { width: 1.3rem; height: 1.3rem; margin-top: 3px; flex: none; }
+.check input { width: 1.3rem; height: 1.3rem; margin-top: 3px; flex: none; accent-color: var(--navy-900); }
+.check + .check { margin-top: 2px; }
+.entry-checklist {
+  background: var(--navy-900);
+  color: white;
+  border-radius: 20px;
+  padding: 18px;
+  margin-bottom: 16px;
+  box-shadow: var(--shadow);
+  border: 1px solid rgba(232, 197, 106, 0.35);
+}
+.entry-checklist .eyebrow { color: var(--gold-300); }
+.entry-checklist h2 { font-size: clamp(1.8rem, 7vw, 2.4rem); margin-bottom: 12px; color: white; }
+.entry-checklist ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 10px;
+  counter-reset: entry-step;
+}
+.entry-checklist li {
+  position: relative;
+  padding: 10px 12px 10px 48px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(232, 197, 106, 0.28);
+  border-radius: 14px;
+  counter-increment: entry-step;
+}
+.entry-checklist li::before {
+  content: counter(entry-step);
+  position: absolute;
+  left: 10px;
+  top: 10px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--gold-400);
+  color: var(--navy-950);
+  font-family: var(--display);
+  font-weight: 700;
+}
+.entry-checklist strong { color: var(--gold-300); }
 .photo-preview {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

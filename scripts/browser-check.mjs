@@ -59,6 +59,7 @@ try {
   await page.type('#note', 'The gate has been hanging on one hinge since 2019.');
   const fileInput = await page.$('#photo');
   await fileInput.uploadFile(fencePath);
+  await page.click('#follow');
   await page.click('#agree');
   await Promise.all([
     page.waitForNavigation({ waitUntil: 'networkidle0' }),

@@ -161,6 +161,7 @@ export function createApp(config) {
       if (!neighborhood) return fail(400, 'neighborhood');
       const note = validateNote(req.body?.note);
       if (note.error) return fail(400, note.error);
+      if (req.body?.follow !== 'yes') return fail(400, 'follow');
       if (req.body?.agree !== 'yes') return fail(400, 'rules');
       const files = uploadedPhotos(req);
       if (files.length === 0) return fail(400, 'photo_missing');
@@ -546,7 +547,7 @@ function sortParam(req) {
 }
 
 function emptyValues() {
-  return { full_name: '', email: '', phone: '', neighborhood: '', note: '', agree: false };
+  return { full_name: '', email: '', phone: '', neighborhood: '', note: '', follow: false, agree: false };
 }
 
 function valuesFrom(body) {
@@ -556,6 +557,7 @@ function valuesFrom(body) {
     phone: String(body.phone || '').slice(0, 32),
     neighborhood: String(body.neighborhood || '').slice(0, 80),
     note: String(body.note || '').slice(0, 400),
+    follow: body.follow === 'yes',
     agree: body.agree === 'yes',
   };
 }
