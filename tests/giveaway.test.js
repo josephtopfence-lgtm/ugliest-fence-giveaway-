@@ -72,7 +72,11 @@ test('empty board, branding, and private admin lock', async () => {
     assert.match(html, /name="photos"/);
     assert.match(html, /multiple/);
     assert.match(html, /accept="image\/\*"/);
-    assert.match(html, /Entrants must be following Top Fence \(@topfence\.llc on Instagram or Top Fence on Facebook\) to enter/);
+    assert.match(html, /must follow Top Fence/);
+    assert.match(html, /@topfence\.llc/);
+    assert.match(html, /Required to enter or vote/);
+    assert.match(html, /styles\.css\?v=5/);
+    assert.match(html, /Following Top Fence \(@topfence\.llc on Instagram or Top Fence on Facebook\) is required for both entering and voting/);
     assert.match(html, /Entry checklist/);
     assert.match(html, /name="follow"/);
     assert.match(html, /id="follow"/);
@@ -130,6 +134,11 @@ test('entry, voting, privacy, share links, and admin export', async () => {
     assert.match(entryHtml, /facebook\.com\/sharer/);
     assert.match(entryHtml, /twitter\.com\/intent\/tweet/);
     assert.match(entryHtml, /sms:\?/);
+    assert.match(entryHtml, /Required to enter or vote/);
+    assert.match(entryHtml, /To vote, you must be following Top Fence/);
+    assert.match(entryHtml, /id="voter-follow"/);
+    assert.match(entryHtml, /name="follow"/);
+    assert.match(entryHtml, /I follow Top Fence: @topfence\.llc on Instagram or Top Fence on Facebook/);
     assert.doesNotMatch(entryHtml, FORBIDDEN);
 
     const media = await fetch(`${base}/media/${id}`);
@@ -148,6 +157,8 @@ test('entry, voting, privacy, share links, and admin export', async () => {
     const boardHtml = await board.text();
     assert.match(boardHtml, /Alex/);
     assert.match(boardHtml, new RegExp(`data-entry-id="${id}"`));
+    assert.match(boardHtml, /id="vote-follow"/);
+    assert.match(boardHtml, /To vote, you must be following Top Fence/);
     assert.doesNotMatch(boardHtml, /Zzylphon/);
     assert.doesNotMatch(boardHtml, FORBIDDEN);
 
@@ -158,7 +169,7 @@ test('entry, voting, privacy, share links, and admin export', async () => {
         accept: 'application/json',
         'x-requested-with': 'fetch',
       },
-      body: new URLSearchParams({ email: 'Voter.One@Example.com', phone: '904-555-0199' }),
+      body: voteFormBody({ email: 'Voter.One@Example.com', phone: '904-555-0199' }),
     });
     const voteBody = await vote.json();
     assert.equal(vote.status, 200);
@@ -169,7 +180,7 @@ test('entry, voting, privacy, share links, and admin export', async () => {
     const duplicateEmail = await fetch(`${base}/e/${id}/vote`, {
       method: 'POST',
       headers: jsonHeaders(),
-      body: new URLSearchParams({ email: 'voter.one@example.com', phone: '904-555-0177' }),
+      body: voteFormBody({ email: 'voter.one@example.com', phone: '904-555-0177' }),
     });
     assert.equal(duplicateEmail.status, 409);
     assert.match((await duplicateEmail.json()).message, /already voted/i);
@@ -177,7 +188,7 @@ test('entry, voting, privacy, share links, and admin export', async () => {
     const duplicatePhone = await fetch(`${base}/e/${id}/vote`, {
       method: 'POST',
       headers: jsonHeaders(),
-      body: new URLSearchParams({ email: 'other.voter@example.com', phone: '+1 904 555 0199' }),
+      body: voteFormBody({ email: 'other.voter@example.com', phone: '+1 904 555 0199' }),
     });
     assert.equal(duplicatePhone.status, 409);
 
@@ -185,7 +196,7 @@ test('entry, voting, privacy, share links, and admin export', async () => {
       method: 'POST',
       redirect: 'manual',
       headers: { 'content-type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({ email: 'neighbor@example.com', phone: '(904) 555-0160' }),
+      body: voteFormBody({ email: 'neighbor@example.com', phone: '(904) 555-0160' }),
     });
     assert.equal(second.status, 303);
     assert.match(second.headers.get('location'), /voted=1/);
@@ -199,7 +210,7 @@ test('entry, voting, privacy, share links, and admin export', async () => {
     const evil = await fetch(`${base}/e/${id}/vote`, {
       method: 'POST',
       headers: { ...jsonHeaders(), origin: 'https://evil.example' },
-      body: new URLSearchParams({ email: 'third@example.com', phone: '904-555-0111' }),
+      body: voteFormBody({ email: 'third@example.com', phone: '904-555-0111' }),
     });
     assert.equal(evil.status, 403);
 
@@ -436,6 +447,51 @@ test('accepts 1 to 4 photos, serves each one, and removes every photo with the e
   });
 });
 
+test('rejects votes that omit the Top Fence follow confirmation', async () => {
+  await withServer({}, async (base) => {
+    const created = await fetch(`${base}/entries`, {
+      method: 'POST',
+      body: entryForm({
+        full_name: 'Alex Zzylphon',
+        email: 'alex.vote.follow@example.com',
+        phone: '904-555-0134',
+        neighborhood: 'Riverside',
+        note: '',
+        photo: await photo(400, 320),
+      }),
+      redirect: 'manual',
+    });
+    assert.equal(created.status, 303);
+    const id = created.headers.get('location').split('/')[2].split('?')[0];
+
+    const missingFollow = await fetch(`${base}/e/${id}/vote`, {
+      method: 'POST',
+      headers: jsonHeaders(),
+      body: voteFormBody({ email: 'voter.nofollow@example.com', phone: '904-555-0199', follow: false }),
+    });
+    assert.equal(missingFollow.status, 400);
+    const missingBody = await missingFollow.json();
+    assert.equal(missingBody.ok, false);
+    assert.equal(missingBody.error, 'vote_follow');
+    assert.match(missingBody.message, /Confirm that you follow @topfence\.llc on Instagram or Top Fence on Facebook to vote/);
+
+    const htmlVote = await fetch(`${base}/e/${id}/vote`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: voteFormBody({ email: 'voter.nofollow@example.com', phone: '904-555-0199', follow: false }),
+    });
+    assert.equal(htmlVote.status, 400);
+    const html = await htmlVote.text();
+    assert.match(html, /Confirm that you follow @topfence\.llc on Instagram or Top Fence on Facebook to vote/);
+    assert.match(html, /id="voter-follow"/);
+    assert.doesNotMatch(html, /id="voter-follow"[^>]*checked/);
+    assert.doesNotMatch(html, FORBIDDEN);
+
+    const board = await (await fetch(`${base}/`)).text();
+    assert.match(board, /data-vote-count>0</);
+  });
+});
+
 test('rejects entries that omit the Top Fence follow confirmation', async () => {
   await withServer({}, async (base) => {
     const response = await fetch(`${base}/entries`, {
@@ -618,6 +674,12 @@ function entryForm({ full_name, email, phone, neighborhood, note, photo: file, p
     form.append(photos ? 'photos' : 'photo', blob, photos ? `fence-${index + 1}.jpg` : filename);
   });
   return form;
+}
+
+function voteFormBody({ email, phone, follow = true }) {
+  const body = { email, phone };
+  if (follow) body.follow = 'yes';
+  return new URLSearchParams(body);
 }
 
 function jsonHeaders() {

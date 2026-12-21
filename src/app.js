@@ -211,7 +211,7 @@ export function createApp(config) {
       entry: withPhotos(entry),
       closed: isClosed(settings.now()),
       error: '',
-      values: { email: '', phone: '' },
+      values: { email: '', phone: '', follow: false },
       voted: req.query.voted === '1',
       submitted: req.query.submitted === '1',
     }));
@@ -236,6 +236,7 @@ export function createApp(config) {
           values: {
             email: String(req.body?.email || '').slice(0, 254),
             phone: String(req.body?.phone || '').slice(0, 32),
+            follow: req.body?.follow === 'yes',
           },
           voted: false,
           submitted: false,
@@ -253,6 +254,7 @@ export function createApp(config) {
       if (!email) return fail(400, 'email');
       const phone = normalizePhone(req.body?.phone);
       if (!phone) return fail(400, 'phone');
+      if (req.body?.follow !== 'yes') return fail(400, 'vote_follow');
 
       const result = castVote(db, {
         id: createId(),

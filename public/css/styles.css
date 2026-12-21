@@ -198,6 +198,48 @@ button, input, textarea { font: inherit; }
 }
 .hero-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
 .hero-slogan { margin-top: 14px; font-weight: 700; color: var(--navy-800); }
+.hero-follow {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--navy-950);
+  color: white;
+  font-weight: 700;
+  border: 2px solid var(--gold-500);
+}
+.hero-follow strong { color: var(--gold-300); }
+
+.follow-callout {
+  background: var(--navy-950);
+  color: white;
+  border-top: 4px solid var(--gold-500);
+  border-bottom: 4px solid var(--gold-500);
+  padding: 16px 0;
+}
+.follow-callout-kicker {
+  font-family: var(--display);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--gold-300);
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+.follow-callout-text {
+  font-size: clamp(1.15rem, 3.4vw, 1.5rem);
+  font-weight: 700;
+  line-height: 1.35;
+}
+.follow-callout-text strong { color: var(--gold-300); }
+.follow-notice {
+  background: var(--navy-950);
+  color: white;
+  border: 2px solid var(--gold-500);
+  border-radius: 12px;
+  padding: 10px 12px;
+  font-weight: 700;
+}
+.follow-notice strong { color: var(--gold-300); }
+.section-head .follow-notice { margin-top: 12px; }
 
 .hero-panel {
   background: var(--navy-900);
@@ -403,6 +445,14 @@ input[type="file"] { background: #fffaf0; border-style: dashed; border-color: va
 .check label { display: flex; gap: 10px; align-items: flex-start; }
 .check input { width: 1.3rem; height: 1.3rem; margin-top: 3px; flex: none; accent-color: var(--navy-900); }
 .check + .check { margin-top: 2px; }
+.check-follow {
+  background: #fff6d8;
+  border: 2px solid var(--gold-500);
+  border-radius: 14px;
+  padding: 12px;
+}
+.check-follow span { font-weight: 700; }
+.check-follow.has-error { border-color: var(--danger); }
 .entry-checklist {
   background: var(--navy-900);
   color: white;
@@ -554,6 +604,7 @@ input[type="file"] { background: #fffaf0; border-style: dashed; border-color: va
 .entry-copy h1 { font-size: clamp(3rem, 12vw, 4.5rem); }
 .votes-lg .vote-num { font-size: 2.4rem; color: var(--gold-300); }
 .vote-box { background: white; color: var(--ink); border-radius: 16px; padding: 14px; display: grid; gap: 8px; }
+#entry-vote-form { display: grid; gap: 12px; }
 .vote-box h2 { font-size: 1.8rem; }
 .entry-copy .share summary { background: var(--gold-400); border-color: var(--gold-400); }
 
@@ -679,6 +730,7 @@ td a { overflow-wrap: anywhere; }
   .seal { width: 72px; height: 72px; margin-top: 8px; font-size: 0.92rem; }
   .hero-actions { margin-top: 10px; }
   .hero-slogan { margin-top: 6px; }
+  .hero-follow { margin-top: 8px; font-size: 0.98rem; }
   .hero-panel { display: flex; flex-direction: column; padding: 12px; }
   .hero-panel .share { order: 2; margin-top: 10px; }
   .hero-panel .stats { order: 3; margin: 10px 0 0; }
