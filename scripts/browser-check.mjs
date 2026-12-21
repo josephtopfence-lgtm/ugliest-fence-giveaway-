@@ -83,6 +83,7 @@ try {
   await page.waitForSelector('#vote-dialog[open]');
   await page.type('#vote-email', 'neighbor@example.com');
   await page.type('#vote-phone', '904-555-0199');
+  await page.click('#vote-follow');
   await page.click('#vote-dialog button[type="submit"]');
   await page.waitForFunction(() => document.querySelector('#toast')?.textContent?.includes('Vote counted'));
   const votes = await page.$eval('[data-vote-count]', (el) => el.textContent.trim());
@@ -98,6 +99,7 @@ try {
   await page.waitForSelector('#vote-dialog[open]');
   await page.type('#vote-email', 'neighbor@example.com');
   await page.type('#vote-phone', '904-555-0188');
+  await page.click('#vote-follow');
   await page.click('#vote-dialog button[type="submit"]');
   await page.waitForSelector('#vote-error:not([hidden])');
   const duplicate = await page.$eval('#vote-error', (el) => el.textContent);
@@ -108,6 +110,7 @@ try {
   await page.goto(entryUrl.split('?')[0], { waitUntil: 'networkidle0' });
   await page.type('#voter-email', 'other.neighbor@example.com');
   await page.type('#voter-phone', '904-555-0199');
+  await page.click('#voter-follow');
   await page.click('#entry-vote-form button[type="submit"]');
   await page.waitForSelector('.banner-error');
   const phoneDup = await page.$eval('.banner-error', (el) => el.textContent);

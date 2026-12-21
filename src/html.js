@@ -2,7 +2,7 @@ import { DEADLINE_LABEL, deadlineInstant, remainingParts } from './time.js';
 import { errorMessage } from './messages.js';
 import { firstName, ordinal } from './validate.js';
 
-export const ASSET_V = '4';
+export const ASSET_V = '5';
 
 const DEFAULT_DESCRIPTION = 'Enter Jacksonville\'s Ugliest Fence Giveaway from Top Fence LLC. The most votes win a brand-new fence replacement in 2027. No dollar cap. Entries close January 30, 2027 at 11:59 PM ET.';
 
@@ -233,10 +233,35 @@ export function entryCard(entry, { closed, base }) {
   </article>`;
 }
 
+export function followCallout() {
+  return `<aside class="follow-callout" role="note">
+    <div class="wrap">
+      <p class="follow-callout-kicker">Required to enter or vote</p>
+      <p class="follow-callout-text">You <strong>must follow Top Fence</strong>: <strong>@topfence.llc</strong> on Instagram or <strong>Top Fence</strong> on Facebook to <strong>enter</strong> or <strong>vote</strong>.</p>
+    </div>
+  </aside>`;
+}
+
+export function followNotice(action) {
+  const verb = action === 'vote' ? 'vote' : 'enter';
+  return `<p class="follow-notice">To ${verb}, you must be following Top Fence: <strong>@topfence.llc</strong> on Instagram or <strong>Top Fence</strong> on Facebook.</p>`;
+}
+
+export function followCheckbox({ id, checked = false, error = '' }) {
+  return `<div class="check check-follow${error ? ' has-error' : ''}">
+    <label for="${escapeHtml(id)}">
+      <input id="${escapeHtml(id)}" name="follow" type="checkbox" value="yes" ${checked ? 'checked' : ''} required>
+      <span>I follow Top Fence: @topfence.llc on Instagram or Top Fence on Facebook.</span>
+    </label>
+    ${error ? `<p class="field-error">${escapeHtml(error)}</p>` : ''}
+  </div>`;
+}
+
 export function voteDialog() {
   return `<dialog id="vote-dialog" aria-labelledby="vote-title">
     <form id="vote-form" method="post" action="">
       <h2 id="vote-title">Vote for <span id="vote-for-name">this fence</span></h2>
+      ${followNotice('vote')}
       <p>One vote per person. Your email and phone stay off the public page.</p>
       <div class="hp" aria-hidden="true">
         <label>Company website <input name="company_website" tabindex="-1" autocomplete="off"></label>
@@ -249,6 +274,7 @@ export function voteDialog() {
         <label for="vote-phone">Phone <span class="req">Required</span></label>
         <input id="vote-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="32" required>
       </div>
+      ${followCheckbox({ id: 'vote-follow' })}
       <p id="vote-error" class="field-error" hidden></p>
       <div class="form-actions">
         <button class="btn btn-gold" type="submit">Cast my vote</button>
@@ -279,6 +305,7 @@ export function fieldError(code, field) {
     photo_invalid: 'photo',
     rules: 'agree',
     follow: 'follow',
+    vote_follow: 'follow',
   }[code];
   return owner === field ? errorMessage(code) : '';
 }

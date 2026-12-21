@@ -1,6 +1,6 @@
 # Jacksonville's Ugliest Fence Giveaway — Top Fence LLC
 
-Public contest site for Top Fence LLC. Homeowners in the Jacksonville and St. Johns area submit 1 to 4 photos of their fence. Entrants must be following Top Fence (@topfence.llc on Instagram or Top Fence on Facebook) to enter. Friends, family, and neighbors vote. The entry with the most votes when the contest closes wins a brand-new fence replacement in 2027. There is no dollar cap.
+Public contest site for Top Fence LLC. Homeowners in the Jacksonville and St. Johns area submit 1 to 4 photos of their fence. Following Top Fence (@topfence.llc on Instagram or Top Fence on Facebook) is required for both entering and voting. Friends, family, and neighbors vote. The entry with the most votes when the contest closes wins a brand-new fence replacement in 2027. There is no dollar cap.
 
 Entries and voting close **January 30, 2027 at 11:59 PM Eastern Time**. After that moment the server rejects new entries and votes. The public page shows a first name, neighborhood or ZIP, note, photo, and vote count. Email addresses, phone numbers, and last names stay off the public pages.
 
@@ -18,7 +18,7 @@ npm start
 
 Open http://localhost:3000. Admin is at http://localhost:3000/admin.
 
-`npm test` covers entry creation, the follow-confirmation checkbox, one-vote enforcement, the close deadline, 1-to-4 photo checks, and CSV export.
+`npm test` covers entry creation, the follow-confirmation checkbox for entering and voting, one-vote enforcement, the close deadline, 1-to-4 photo checks, and CSV export.
 
 ## Environment
 

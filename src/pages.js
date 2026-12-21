@@ -11,6 +11,9 @@ import {
   entryShareText,
   escapeHtml,
   fieldError,
+  followCallout,
+  followCheckbox,
+  followNotice,
   homeMobileBar,
   layout,
   shareBlock,
@@ -32,12 +35,14 @@ export function renderHome(view) {
     image: `${view.base}/og.jpg`,
     mobile: homeMobileBar(view.closed),
     main: `
+      ${followCallout()}
       <section class="hero">
         <div class="wrap hero-grid">
           <div class="hero-copy">
             <p class="eyebrow">Jacksonville · St. Johns · Top Fence LLC</p>
             <h1><span class="h1-kicker">Jacksonville's</span><span class="h1-main">Ugliest</span><span class="h1-main">Fence</span><span class="h1-sub">Giveaway</span></h1>
             <p class="lede">The fence with the most votes wins a brand-new replacement in 2027. No judges. No dollar cap.</p>
+            <p class="hero-follow"><strong>Must follow Top Fence</strong> (@topfence.llc on Instagram or Top Fence on Facebook) to enter or vote.</p>
             <p class="seal">No dollar cap</p>
             <div class="hero-actions">
               ${view.closed ? '<a class="btn btn-gold" href="#leaderboard">See the final leaderboard</a>' : '<a class="btn btn-gold" href="#enter">Enter your fence</a>'}
@@ -65,12 +70,12 @@ export function renderHome(view) {
             <li>
               <span>1</span>
               <h3>Show the fence</h3>
-              <p>Follow Top Fence, then add 1 to 4 photos of the fence you have been meaning to replace. Add your neighborhood or ZIP.</p>
+              <p><strong>Follow Top Fence</strong> (@topfence.llc on Instagram or Top Fence on Facebook), then add 1 to 4 photos of the fence you have been meaning to replace. Add your neighborhood or ZIP.</p>
             </li>
             <li>
               <span>2</span>
               <h3>Rally the neighborhood</h3>
-              <p>Share your link with friends, family, and neighbors. Each person gets one vote.</p>
+              <p>Share your link with friends, family, and neighbors. Each person must follow Top Fence (@topfence.llc on Instagram or Top Fence on Facebook) and gets one vote.</p>
             </li>
             <li>
               <span>3</span>
@@ -86,7 +91,8 @@ export function renderHome(view) {
             <div>
               <p class="eyebrow">Most votes wins</p>
               <h2>Live leaderboard</h2>
-              <p>One vote per person. Email and phone are required to vote and are never shown here.</p>
+              <p><strong>To vote, you must be following Top Fence</strong> (@topfence.llc on Instagram or Top Fence on Facebook). One vote per person. Email and phone are required to vote and are never shown here.</p>
+              ${view.closed ? '' : followNotice('vote')}
             </div>
             <div class="sort" role="group" aria-label="Sort fences">
               <a href="/?sort=top#leaderboard" class="${sort === 'top' ? 'is-active' : ''}" ${sort === 'top' ? 'aria-current="true"' : ''}>Most votes</a>
@@ -130,10 +136,10 @@ function entryChecklist() {
     <p class="eyebrow">Entry checklist</p>
     <h2>Before you enter</h2>
     <ol>
-      <li>Follow Top Fence: <strong>@topfence.llc</strong> on Instagram or <strong>Top Fence</strong> on Facebook.</li>
+      <li><strong>You must follow Top Fence</strong> to enter: <strong>@topfence.llc</strong> on Instagram or <strong>Top Fence</strong> on Facebook.</li>
       <li>Add 1 to 4 photos of the fence, up to 8 MB each.</li>
       <li>Share your Jacksonville or St. Johns neighborhood or ZIP.</li>
-      <li>Confirm you follow Top Fence and agree to the giveaway rules.</li>
+      <li><strong>Confirm you follow Top Fence</strong> and agree to the giveaway rules.</li>
     </ol>
   </div>`;
 }
@@ -155,7 +161,8 @@ function entryForm(view, error, photoNote) {
     <div class="form-banner">Submit your ugly fence</div>
     <div class="form-body">
       <h2>Get your voting link</h2>
-      <p>Your first name, neighborhood, note, and photos go on the public board. Your email, phone, and last name stay private. You must be following Top Fence (@topfence.llc on Instagram or Top Fence on Facebook) to enter.</p>
+      <p>Your first name, neighborhood, note, and photos go on the public board. Your email, phone, and last name stay private.</p>
+      ${followNotice('enter')}
       ${banner('error', error ? `${error}${photoNote}` : '')}
       <div class="hp" aria-hidden="true">
         <label>Company website <input name="company_website" tabindex="-1" autocomplete="off"></label>
@@ -218,13 +225,11 @@ function entryForm(view, error, photoNote) {
         ${fieldError(view.error, 'photo') ? `<p class="field-error" id="photo-error">${escapeHtml(fieldError(view.error, 'photo'))}</p>` : ''}
         <div id="photo-preview" class="photo-preview" hidden></div>
       </div>
-      <div class="check${fieldError(view.error, 'follow') ? ' has-error' : ''}">
-        <label for="follow">
-          <input id="follow" name="follow" type="checkbox" value="yes" ${values.follow ? 'checked' : ''} required>
-          <span>I follow Top Fence: @topfence.llc on Instagram or Top Fence on Facebook.</span>
-        </label>
-        ${fieldError(view.error, 'follow') ? `<p class="field-error">${escapeHtml(fieldError(view.error, 'follow'))}</p>` : ''}
-      </div>
+      ${followCheckbox({
+        id: 'follow',
+        checked: Boolean(values.follow),
+        error: fieldError(view.error, 'follow'),
+      })}
       <div class="check${fieldError(view.error, 'agree') ? ' has-error' : ''}">
         <label for="agree">
           <input id="agree" name="agree" type="checkbox" value="yes" ${values.agree ? 'checked' : ''} required>
@@ -272,6 +277,7 @@ export function renderEntry(view) {
     image: `${view.base}/media/${entry.id}`,
     mobile: entryMobileBar(view.closed),
     main: `
+      ${followCallout()}
       <article class="entry-page wrap" data-entry-id="${escapeHtml(entry.id)}">
         <p class="back-link"><a href="/#leaderboard">All fences</a></p>
         ${notices}
@@ -324,6 +330,7 @@ function adminPhotoThumbs(entry, className = 'thumb') {
 function voteForm(view, pageUrl) {
   const values = view.values || {};
   return `<h2>Cast your vote</h2>
+    ${followNotice('vote')}
     <p>One vote per person. Your email and phone are required so nobody votes twice, and they are never shown next to a fence.</p>
     <form id="entry-vote-form" method="post" action="${escapeHtml(pageUrl)}/vote">
       <div class="hp" aria-hidden="true">
@@ -353,6 +360,11 @@ function voteForm(view, pageUrl) {
         maxlength: 32,
         required: true,
       })}
+      ${followCheckbox({
+        id: 'voter-follow',
+        checked: Boolean(values.follow),
+        error: fieldError(view.error, 'follow'),
+      })}
       <button class="btn btn-gold btn-block" type="submit">Cast my vote</button>
     </form>`;
 }
@@ -364,10 +376,10 @@ function rulesHtml() {
     <dl>
       <div><dt>Sponsor</dt><dd>Top Fence LLC, Jacksonville. Call <a href="tel:9049999779">904-999-9779</a>.</dd></div>
       <div><dt>Prize</dt><dd>One winner receives a free brand-new fence replacement in 2027. There is no dollar cap on the replacement.</dd></div>
-      <div><dt>How to enter</dt><dd>Follow Top Fence (@topfence.llc on Instagram or Top Fence on Facebook), then submit the form with your full name, email, phone, Jacksonville or St. Johns neighborhood or ZIP code, and 1 to 4 photos of the fence. No purchase necessary.</dd></div>
-      <div><dt>Follow Top Fence</dt><dd>Entrants must be following Top Fence (@topfence.llc on Instagram or Top Fence on Facebook) to enter.</dd></div>
+      <div><dt>How to enter</dt><dd>Following Top Fence (@topfence.llc on Instagram or Top Fence on Facebook) is required for both entering and voting. To enter, submit the form with your full name, email, phone, Jacksonville or St. Johns neighborhood or ZIP code, and 1 to 4 photos of the fence. No purchase necessary.</dd></div>
+      <div><dt>Follow Top Fence</dt><dd>Following Top Fence (@topfence.llc on Instagram or Top Fence on Facebook) is required for both entering and voting.</dd></div>
       <div><dt>Who wins</dt><dd>The entry with the most votes when the contest closes wins. If two entries tie, the one submitted earlier wins.</dd></div>
-      <div><dt>Voting</dt><dd>One vote per person. A repeated email address or phone number cannot vote again. Votes are checked on the server.</dd></div>
+      <div><dt>Voting</dt><dd>Following Top Fence (@topfence.llc on Instagram or Top Fence on Facebook) is required for both entering and voting. One vote per person. A repeated email address or phone number cannot vote again. Votes are checked on the server.</dd></div>
       <div><dt>Deadline</dt><dd>Entries and voting close January 30, 2027 at 11:59 PM Eastern Time. Anything submitted after that is not counted.</dd></div>
       <div><dt>Winner notification</dt><dd>Top Fence LLC will contact the winner using the email and phone submitted with the entry to schedule the 2027 replacement.</dd></div>
       <div><dt>Photos</dt><dd>Your first name, neighborhood or ZIP, note, and photos may be shown publicly. Your email, phone, and last name are not. You must have the right to share the photos. Location data is removed from each file before it is shown.</dd></div>
