@@ -65,7 +65,8 @@ test('empty board, branding, and private admin lock', async () => {
     assert.match(html, /href="tel:9049999779"/);
     assert.match(html, /904-999-9779/);
     assert.match(html, /January 30, 2027 at 11:59 PM ET/);
-    assert.match(html, /No dollar cap/);
+    assert.match(html, /residential customers only/i);
+    assert.doesNotMatch(html, new RegExp(['dollar', 'cap'].join(' '), 'i'));
     assert.match(html, /\/logo\.png/);
     assert.match(html, /Add 1 to 4 photos/);
     assert.match(html, /up to 8 MB each/);
@@ -75,7 +76,7 @@ test('empty board, branding, and private admin lock', async () => {
     assert.match(html, /must follow Top Fence/);
     assert.match(html, /@topfence\.llc/);
     assert.match(html, /Required to enter or vote/);
-    assert.match(html, /styles\.css\?v=5/);
+    assert.match(html, /styles\.css\?v=6/);
     assert.match(html, /Following Top Fence \(@topfence\.llc on Instagram or Top Fence on Facebook\) is required for both entering and voting/);
     assert.match(html, /Entry checklist/);
     assert.match(html, /name="follow"/);
@@ -139,6 +140,8 @@ test('entry, voting, privacy, share links, and admin export', async () => {
     assert.match(entryHtml, /id="voter-follow"/);
     assert.match(entryHtml, /name="follow"/);
     assert.match(entryHtml, /I follow Top Fence: @topfence\.llc on Instagram or Top Fence on Facebook/);
+    assert.match(entryHtml, /residential customers only/i);
+    assert.doesNotMatch(entryHtml, new RegExp(['dollar', 'cap'].join(' '), 'i'));
     assert.doesNotMatch(entryHtml, FORBIDDEN);
 
     const media = await fetch(`${base}/media/${id}`);

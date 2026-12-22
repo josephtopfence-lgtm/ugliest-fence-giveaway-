@@ -41,9 +41,9 @@ export function renderHome(view) {
           <div class="hero-copy">
             <p class="eyebrow">Jacksonville · St. Johns · Top Fence LLC</p>
             <h1><span class="h1-kicker">Jacksonville's</span><span class="h1-main">Ugliest</span><span class="h1-main">Fence</span><span class="h1-sub">Giveaway</span></h1>
-            <p class="lede">The fence with the most votes wins a brand-new replacement in 2027. No judges. No dollar cap.</p>
+            <p class="lede">The fence with the most votes wins a brand-new replacement in 2027. No judges. Open to residential customers only.</p>
             <p class="hero-follow"><strong>Must follow Top Fence</strong> (@topfence.llc on Instagram or Top Fence on Facebook) to enter or vote.</p>
-            <p class="seal">No dollar cap</p>
+            <p class="seal">Residential customers only</p>
             <div class="hero-actions">
               ${view.closed ? '<a class="btn btn-gold" href="#leaderboard">See the final leaderboard</a>' : '<a class="btn btn-gold" href="#enter">Enter your fence</a>'}
               <a class="btn btn-navy" href="#leaderboard">See the fences</a>
@@ -80,7 +80,7 @@ export function renderHome(view) {
             <li>
               <span>3</span>
               <h3>Most votes win</h3>
-              <p>When the clock hits zero, the top fence wins a brand-new replacement in 2027. No dollar cap.</p>
+              <p>When the clock hits zero, the top fence wins a brand-new replacement in 2027. Open to residential customers only.</p>
             </li>
           </ol>
         </div>
@@ -260,7 +260,7 @@ export function renderEntry(view) {
   const pageUrl = `${view.base}/e/${entry.id}`;
   const description = (entry.note
     ? `${name} in ${entry.neighborhood}: ${entry.note}`
-    : `Vote for ${name}'s fence in ${entry.neighborhood}. Most votes wins a brand-new fence from Top Fence LLC in 2027. No dollar cap.`)
+    : `Vote for ${name}'s fence in ${entry.neighborhood}. Most votes wins a brand-new fence from Top Fence LLC in 2027. Open to residential customers only.`)
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, 180);
@@ -375,7 +375,7 @@ function rulesHtml() {
     <h2>Giveaway rules</h2>
     <dl>
       <div><dt>Sponsor</dt><dd>Top Fence LLC, Jacksonville. Call <a href="tel:9049999779">904-999-9779</a>.</dd></div>
-      <div><dt>Prize</dt><dd>One winner receives a free brand-new fence replacement in 2027. There is no dollar cap on the replacement.</dd></div>
+      <div><dt>Prize</dt><dd>One winner receives a free brand-new fence replacement in 2027. The giveaway is for residential customers only.</dd></div>
       <div><dt>How to enter</dt><dd>Following Top Fence (@topfence.llc on Instagram or Top Fence on Facebook) is required for both entering and voting. To enter, submit the form with your full name, email, phone, Jacksonville or St. Johns neighborhood or ZIP code, and 1 to 4 photos of the fence. No purchase necessary.</dd></div>
       <div><dt>Follow Top Fence</dt><dd>Following Top Fence (@topfence.llc on Instagram or Top Fence on Facebook) is required for both entering and voting.</dd></div>
       <div><dt>Who wins</dt><dd>The entry with the most votes when the contest closes wins. If two entries tie, the one submitted earlier wins.</dd></div>
