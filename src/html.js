@@ -2,9 +2,9 @@ import { DEADLINE_LABEL, deadlineInstant, remainingParts } from './time.js';
 import { errorMessage } from './messages.js';
 import { firstName, ordinal } from './validate.js';
 
-export const ASSET_V = '5';
+export const ASSET_V = '6';
 
-const DEFAULT_DESCRIPTION = 'Enter Jacksonville\'s Ugliest Fence Giveaway from Top Fence LLC. The most votes win a brand-new fence replacement in 2027. No dollar cap. Entries close January 30, 2027 at 11:59 PM ET.';
+const DEFAULT_DESCRIPTION = 'Enter Jacksonville\'s Ugliest Fence Giveaway from Top Fence LLC. The most votes win a brand-new fence replacement in 2027. Open to residential customers only. Entries close January 30, 2027 at 11:59 PM ET.';
 
 export function escapeHtml(value) {
   return String(value ?? '')
@@ -26,11 +26,11 @@ export function shareLinks(url, text) {
 }
 
 export function contestShareText() {
-  return 'Jacksonville\'s Ugliest Fence Giveaway is live. The most votes win a brand-new fence from Top Fence LLC. No dollar cap.';
+  return 'Jacksonville\'s Ugliest Fence Giveaway is live. The most votes win a brand-new fence from Top Fence LLC. Open to residential customers only.';
 }
 
 export function entryShareText(name) {
-  return `Vote for ${name}'s fence in Jacksonville's Ugliest Fence Giveaway. Most votes wins a brand-new fence from Top Fence LLC. No dollar cap.`;
+  return `Vote for ${name}'s fence in Jacksonville's Ugliest Fence Giveaway. Most votes wins a brand-new fence from Top Fence LLC. Open to residential customers only.`;
 }
 
 export function layout({

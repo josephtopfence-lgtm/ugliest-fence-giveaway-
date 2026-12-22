@@ -180,18 +180,19 @@ button, input, textarea { font: inherit; }
 .seal {
   display: inline-flex;
   margin-top: 16px;
-  width: 108px;
-  height: 108px;
+  width: 132px;
+  height: 132px;
   border-radius: 50%;
   border: 3px dashed var(--gold-700);
   align-items: center;
   justify-content: center;
   text-align: center;
-  padding: 12px;
+  padding: 16px 12px;
   font-family: var(--display);
+  font-size: 0.92rem;
   text-transform: uppercase;
-  letter-spacing: 0.06em;
-  line-height: 1;
+  letter-spacing: 0.04em;
+  line-height: 1.05;
   color: var(--navy-900);
   transform: rotate(-8deg);
   background: rgba(232, 197, 106, 0.28);
@@ -727,7 +728,7 @@ td a { overflow-wrap: anywhere; }
   .hero-grid { gap: 10px; }
   .hero h1 { font-size: clamp(2.2rem, 11vw, 3.1rem); }
   .lede { margin-top: 6px; font-size: 1.02rem; }
-  .seal { width: 72px; height: 72px; margin-top: 8px; font-size: 0.92rem; }
+  .seal { width: 112px; height: 112px; margin-top: 8px; padding: 14px 10px; font-size: 0.8rem; }
   .hero-actions { margin-top: 10px; }
   .hero-slogan { margin-top: 6px; }
   .hero-follow { margin-top: 8px; font-size: 0.98rem; }
